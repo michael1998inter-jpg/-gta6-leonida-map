@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA 6 Leonida Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#10151d;color:white}
+header{padding:15px;background:#171f2b}
+h1{font-size:21px;margin:0 0 5px}
+header p{font-size:12px;color:#aab5c5;margin:0}
+.controls{padding:12px;display:grid;gap:9px}
+input,select{width:100%;padding:13px;border:1px solid #39475a;border-radius:9px;background:#202b39;color:white;font-size:15px}
+#map{height:65vh;min-height:400px;background:#b9d5d0}
+.info{padding:10px 14px;color:#aab5c5;font-size:12px}
+.leaflet-popup-content-wrapper{border-radius:10px}
+.leaflet-popup-content{color:#17202b}
+.pin{font-size:23px;text-shadow:0 1px 3px #000}
+.visited{color:#20a66a}
+</style>
+</head>
+<body>
+<header>
+<h1>🌴 GTA 6 – LEONIDA MAP</h1>
+<p>La tua mappa interattiva personale</p>
+</header>
+
+<div class="controls">
+<input id="search" placeholder="🔍 Cerca un luogo...">
+<select id="category">
+<option value="all">Tutte le categorie</option>
+<option value="city">Città</option>
+<option value="shop">Negozi</option>
+<option value="activity">Attività</option>
+<option value="other">Altri luoghi</option>
+</select>
+</div>
+
+<div id="map"></div>
+<div class="info" id="counter">Caricamento mappa...</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map',{
+crs:L.CRS.Simple,
+minZoom:-2,
+maxZoom:3,
+zoomControl:true
+});
+
+const bounds=[[0,0],[1000,1400]];
+
+const drawing=`
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000">
+<rect width="1400" height="1000" fill="#a9d6d4"/>
+<path d="M170 0 L570 0 L650 100 L600 220 L720 300 L670 430 L800 520 L760 680 L900 760 L820 1000 L0 1000 L0 200 Z" fill="#e7dfb9" stroke="#718f79" stroke-width="8"/>
+<path d="M920 0 L1400 0 L1400 1000 L1120 1000 L1050 820 L1110 680 L1000 550 L1080 400 L950 260 Z" fill="#e7dfb9" stroke="#718f79" stroke-width="8"/>
+<path d="M400 100 L500 250 L420 380 L560 500 L470 650 L600 850" fill="none" stroke="#d4a875" stroke-width="13"/>
+<path d="M1000 100 L1120 280 L1050 430 L1190 600 L1120 850" fill="none" stroke="#d4a875" stroke-width="13"/>
+<g fill="#627e68" opacity=".8">
+<circle cx="300" cy="250" r="65"/><circle cx="500" cy="400" r="85"/>
+<circle cx="300" cy="700" r="95"/><circle cx="1080" cy="300" r="75"/>
+<circle cx="1200" cy="700" r="90"/>
+</g>
+<g fill="#566a61" font-family="Arial" font-size="38" font-weight="bold">
+<text x="250" y="500">LEONIDA</text>
+<text x="960" y="500">VICE CITY</text>
+</g>
+<g fill="#fff" opacity=".65">
+<path d="M120 100 L350 100 L350 130 L120 130 Z"/>
+<path d="M950 900 L1250 900 L1250 930 L950 930 Z"/>
+</g>
+</svg>`;
+
+const imageUrl='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(drawing);
+L.imageOverlay(imageUrl,bounds).addTo(map);
+map.fitBounds(bounds);
+
+const places=[
+{name:"Vice City",type:"city",icon:"🏙️",pos:[500,1080]},
+{name:"Leonida Keys",type:"other",icon:"🏝️",pos:[150,650]},
+{name:"Port Gellhorn",type:"city",icon:"⚓",pos:[720,350]},
+{name:"Grassrivers",type:"other",icon:"🌿",pos:[300,450]},
+{name:" negozio",type:"shop",icon:"🛍️",pos:[570,1150]},
+{name:"Punto panoramico",type:"activity",icon:"📍",pos:[400,800]}
+];
+
+let visited=JSON.parse(localStorage.getItem('leonidaVisited')||'[]');
+let markers=[];
+
+function render(){
+markers.forEach(m=>map.removeLayer(m.marker));
+markers=[];
+const q=document.getElementById('search').value.toLowerCase();
+const cat=document.getElementById('category').value;
+
+places.forEach((p,i)=>{
+if(!p.name.toLowerCase().includes(q))return;
+if(cat!=='all'&&p.type!==cat)return;
+const done=visited.includes(i);
+const marker=L.marker(p.pos,{
+icon:L.divIcon({
+className:'',
+html:`<span class="pin">${done?'✅':p.icon}</span>`,
+iconSize:[30,30],
+iconAnchor:[15,15]
+})
+}).addTo(map);
+
+marker.bindPopup(`<b>${p.name}</b><br>${done?'Luogo visitato':'Non ancora visitato'}<br><button id="visit-${i}">${done?'Annulla visita':'Segna come visitato'}</button>`);
+marker.on('popupopen',()=>{
+document.getElementById('visit-'+i).onclick=()=>{
+if(visited.includes(i))visited=visited.filter(x=>x!==i);
+else visited.push(i);
+localStorage.setItem('leonidaVisited',JSON.stringify(visited));
+render();
+};
+});
+markers.push({marker});
+});
+document.getElementById('counter').textContent=
+`${places.length} luoghi dimostrativi · ${visited.length} visitati`;
+}
+
+document.getElementById('search').addEventListener('input',render);
+document.getElementById('category').addEventListener('change',render);
+render();
+</script>
+</body>
+</html>
